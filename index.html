@@ -3436,21 +3436,36 @@
       gap: 4px;
     }
 
-    .modal-audio-strip {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      flex-wrap: wrap;
-      margin-top: 10px;
-      padding: 10px 12px;
-      border-radius: 12px;
-      background: rgba(11, 17, 27, 0.58);
-      border: 1px solid rgba(212, 175, 55, 0.32);
+    .spotify-embed-shell {
+      position: relative;
+      min-height: 152px;
     }
 
-    :root:not([data-theme="dark"]) .modal-audio-strip {
-      background: rgba(255, 255, 255, 0.72);
+    .spotify-embed-fallback {
+      position: absolute;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding: 16px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: var(--surface-soft);
+    }
+
+    .spotify-embed-fallback p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.9rem;
+    }
+
+    @media (max-width: 640px) {
+      .spotify-embed-fallback {
+        flex-direction: column;
+        align-items: stretch;
+        justify-content: center;
+      }
     }
 
     @media (max-width: 640px) {
@@ -4610,15 +4625,12 @@
             </div>
           </div>
 
-          <div id="songSpotifyIframeTarget" style="border-radius:12px;overflow:hidden;background:#0b1120;min-height:152px;"></div>
-          <div class="modal-audio-strip" id="songModalAudioStrip">
-            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-              <button type="button" class="smp-btn" id="modalPrevBtn" aria-label="Lagu sebelumnya">⏮</button>
-              <button type="button" class="smp-btn smp-play-btn" id="modalPlayBtn" aria-label="Putar lagu dari 00:00">▶</button>
-              <button type="button" class="smp-btn" id="modalNextBtn" aria-label="Lagu berikutnya">⏭</button>
-              <span style="font-size:0.78rem;font-weight:700;color:var(--muted);" id="modalAudioStatus">Audio Siap • Mulai dari 00:00</span>
+          <div class="spotify-embed-shell">
+            <div id="songSpotifyIframeTarget" style="border-radius:12px;overflow:hidden;background:#0b1120;min-height:152px;transition:opacity 0.15s ease;"></div>
+            <div class="spotify-embed-fallback" id="songSpotifyFallback">
+              <p>Pemutar Spotify tidak muncul? Buka lagu langsung di Spotify.</p>
+              <a id="songModalSpotifyBtn" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-spotify">Buka di Spotify</a>
             </div>
-            <span class="smp-time" id="modalAudioClock">00:00 / 00:30</span>
           </div>
         </div>
 
@@ -4640,8 +4652,6 @@
         </div>
 
         <div class="song-modal-footer-actions">
-          <button type="button" id="songModalRestartBtn" class="btn btn-secondary">Mulai dari Awal</button>
-          <a id="songModalSpotifyBtn" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-spotify">Buka di Spotify</a>
           <button type="button" id="songModalCopyBtn" class="btn btn-secondary">Salin Link Lagu</button>
         </div>
       </div>
@@ -5400,9 +5410,18 @@
       function mountController(containerId, trackId, height = 152, autoplay = false) {
         const host = document.getElementById(containerId);
         if (!host || !trackId) return;
+        const fallback = containerId === 'songSpotifyIframeTarget'
+          ? document.getElementById('songSpotifyFallback')
+          : null;
 
         if (!apiReady || !apiInstance) {
-          host.innerHTML = `<iframe src="https://open.spotify.com/embed/track/${trackId}?utm_source=generator&theme=0" width="100%" height="${height}" frameBorder="0" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy" style="border-radius:12px;display:block;background:#0b1120;"></iframe>`;
+          if (fallback) {
+            host.replaceChildren();
+            host.style.opacity = '0';
+            fallback.style.display = 'flex';
+          } else {
+            host.innerHTML = `<iframe src="https://open.spotify.com/embed/track/${trackId}?utm_source=generator&theme=0" width="100%" height="${height}" frameBorder="0" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy" style="border-radius:12px;display:block;background:#0b1120;"></iframe>`;
+          }
           const queuedIndex = pendingQueue.findIndex((job) => job.containerId === containerId);
           const job = { containerId, trackId, height, autoplay };
           if (queuedIndex === -1) {
@@ -5413,6 +5432,10 @@
           return;
         }
 
+        if (fallback) {
+          host.style.opacity = '0';
+          fallback.style.display = 'flex';
+        }
         host.innerHTML = `<div id="${containerId}_embed"></div>`;
         const targetNode = document.getElementById(`${containerId}_embed`);
         if (!targetNode) return;
@@ -5436,6 +5459,10 @@
             return;
           }
           controllers[containerId] = EmbedController;
+          if (fallback) {
+            host.style.opacity = '1';
+            fallback.style.display = 'none';
+          }
           if (autoplay) {
             try {
               EmbedController.play();
@@ -5496,22 +5523,17 @@
           }
         }
         const host = document.getElementById(containerId);
-        if (host) host.replaceChildren();
-      }
-
-      function restartTrack(containerId, trackId) {
-        const ctrl = controllers[containerId];
-        if (ctrl && typeof ctrl.restart === 'function') {
-          try {
-            ctrl.restart();
-            return true;
-          } catch (_) {}
+        if (host) {
+          host.replaceChildren();
+          host.style.opacity = '1';
         }
-        loadOrRestart(containerId, trackId, containerId === 'smpSpotifyIframeTarget' ? 80 : 152, true);
-        return false;
+        if (containerId === 'songSpotifyIframeTarget') {
+          const fallback = document.getElementById('songSpotifyFallback');
+          if (fallback) fallback.style.display = 'none';
+        }
       }
 
-      return { mountController, loadOrRestart, togglePlay, pause, reset, restartTrack };
+      return { mountController, loadOrRestart, togglePlay, pause, reset };
     })();
 
     function openSongModal(num) {
@@ -5529,22 +5551,6 @@
       coverEl.alt = `${song.title} - ${song.artist}`;
 
       const embedTargetId = 'songSpotifyIframeTarget';
-
-      const restartBtn = document.getElementById('songModalRestartBtn');
-      if (restartBtn) {
-        restartBtn.onclick = () => {
-          SpotifyIframeBridge.restartTrack(embedTargetId, song.track_id);
-          const hostEl = document.getElementById(embedTargetId);
-          if (hostEl) hostEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-          const toast = document.getElementById('toast');
-          if (toast) {
-            toast.textContent = `Memulai "${song.title}" dari awal`;
-            toast.classList.add('show');
-            clearTimeout(window.__restartToastTimer);
-            window.__restartToastTimer = setTimeout(() => toast.classList.remove('show'), 2000);
-          }
-        };
-      }
 
       document.getElementById('songModalOrigin').textContent = song.origin_story;
       const songSpecsEl = document.getElementById('songModalSpecs');
@@ -5578,6 +5584,10 @@
 
       const spotifyBtn = document.getElementById('songModalSpotifyBtn');
       spotifyBtn.href = song.spotify_url;
+      const spotifyFallback = document.getElementById('songSpotifyFallback');
+      if (spotifyFallback) spotifyFallback.style.display = 'flex';
+      const spotifyHost = document.getElementById(embedTargetId);
+      if (spotifyHost) spotifyHost.style.opacity = '0';
 
       const copyBtn = document.getElementById('songModalCopyBtn');
       copyBtn.onclick = () => copyText(song.spotify_url, `Link lagu "${song.title}" disalin`);
@@ -5585,8 +5595,9 @@
       const modal = document.getElementById('songModal');
       modal.classList.add('open');
       focusModalFirstElement('songModal');
+      const useSpotifyAppLink = window.matchMedia('(max-width: 640px)').matches;
       requestAnimationFrame(() => {
-        if (modal.classList.contains('open')) {
+        if (modal.classList.contains('open') && !useSpotifyAppLink) {
           SpotifyIframeBridge.loadOrRestart(embedTargetId, song.track_id, 152, false);
         }
       });
@@ -7087,12 +7098,6 @@
       const smpProgressFill = document.getElementById('smpProgressFill');
       const smpSpotifyWrap = document.getElementById('smpSpotifyWrap');
 
-      const modalPlayBtn = document.getElementById('modalPlayBtn');
-      const modalPrevBtn = document.getElementById('modalPrevBtn');
-      const modalNextBtn = document.getElementById('modalNextBtn');
-      const modalAudioStatus = document.getElementById('modalAudioStatus');
-      const modalAudioClock = document.getElementById('modalAudioClock');
-
       const catalog = (typeof SONGS_CATALOG !== 'undefined' && Array.isArray(SONGS_CATALOG) && SONGS_CATALOG.length)
         ? SONGS_CATALOG
         : [{ num: '02', title: 'Magnolia', artist: 'Magnolia Celebration', cover: '', track_id: '3JkDuxcnIzBUngCk6peKZi' }];
@@ -7158,12 +7163,6 @@
           const formatted = fmtTime(wholeSec);
           if (smpCurrentTime) smpCurrentTime.textContent = formatted;
           if (smpDurationTime) smpDurationTime.textContent = fmtTime(previewDuration);
-          if (modalAudioClock) modalAudioClock.textContent = `${formatted} / ${fmtTime(previewDuration)}`;
-          if (modalAudioStatus) {
-            modalAudioStatus.textContent = isPlaying
-              ? `Sedang Diputar • Detik ${formatted}`
-              : `Audio Siap • Posisi ${formatted}`;
-          }
         }
       }
 
@@ -7200,10 +7199,6 @@
           smpPlayBtn.textContent = '▶';
           smpPlayBtn.title = 'Play dari posisi saat ini';
         }
-        if (modalPlayBtn) {
-          modalPlayBtn.textContent = '▶';
-          modalPlayBtn.title = 'Play dari posisi saat ini';
-        }
         syncClockUI();
       }
 
@@ -7220,10 +7215,6 @@
         if (smpPlayBtn) {
           smpPlayBtn.textContent = '❚❚';
           smpPlayBtn.title = 'Pause';
-        }
-        if (modalPlayBtn) {
-          modalPlayBtn.textContent = '❚❚';
-          modalPlayBtn.title = 'Pause';
         }
         syncClockUI();
 
@@ -7312,28 +7303,6 @@
         if (!rect.width) return;
         const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
         seekToSeconds(ratio * previewDuration);
-      });
-
-      modalPlayBtn?.addEventListener('click', () => {
-        togglePlayback();
-      });
-
-      modalPrevBtn?.addEventListener('click', () => {
-        renderTrack(currentIndex - 1, true);
-        const nextTrack = catalog[currentIndex];
-        if (nextTrack && typeof window.openSongModal === 'function') {
-          window.openSongModal(nextTrack.num);
-          startPlayback(true);
-        }
-      });
-
-      modalNextBtn?.addEventListener('click', () => {
-        renderTrack(currentIndex + 1, true);
-        const nextTrack = catalog[currentIndex];
-        if (nextTrack && typeof window.openSongModal === 'function') {
-          window.openSongModal(nextTrack.num);
-          startPlayback(true);
-        }
       });
 
       const origOpenSong = window.openSongModal;
