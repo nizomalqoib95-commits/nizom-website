@@ -3437,17 +3437,15 @@
     }
 
     .spotify-embed-shell {
-      position: relative;
       min-height: 152px;
     }
 
     .spotify-embed-fallback {
-      position: absolute;
-      inset: 0;
       display: none;
       align-items: center;
       justify-content: space-between;
       gap: 14px;
+      margin-top: 10px;
       padding: 16px;
       border: 1px solid var(--border);
       border-radius: 12px;
@@ -4629,7 +4627,7 @@
             <div id="songSpotifyIframeTarget" style="border-radius:12px;overflow:hidden;background:#0b1120;min-height:152px;transition:opacity 0.15s ease;"></div>
             <div class="spotify-embed-fallback" id="songSpotifyFallback">
               <p>Pemutar Spotify tidak muncul? Buka lagu langsung di Spotify.</p>
-              <a id="songModalSpotifyBtn" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-spotify">Buka di Spotify</a>
+              <a id="songModalSpotifyBtn" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-secondary">Buka di Spotify</a>
             </div>
           </div>
         </div>
@@ -5415,13 +5413,8 @@
           : null;
 
         if (!apiReady || !apiInstance) {
-          if (fallback) {
-            host.replaceChildren();
-            host.style.opacity = '0';
-            fallback.style.display = 'flex';
-          } else {
-            host.innerHTML = `<iframe src="https://open.spotify.com/embed/track/${trackId}?utm_source=generator&theme=0" width="100%" height="${height}" frameBorder="0" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy" style="border-radius:12px;display:block;background:#0b1120;"></iframe>`;
-          }
+          host.innerHTML = `<iframe src="https://open.spotify.com/embed/track/${trackId}?utm_source=generator&theme=0" title="Spotify player" width="100%" height="${height}" frameBorder="0" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="eager" style="border-radius:12px;display:block;background:#0b1120;"></iframe>`;
+          if (fallback) fallback.style.display = 'flex';
           const queuedIndex = pendingQueue.findIndex((job) => job.containerId === containerId);
           const job = { containerId, trackId, height, autoplay };
           if (queuedIndex === -1) {
@@ -5432,10 +5425,7 @@
           return;
         }
 
-        if (fallback) {
-          host.style.opacity = '0';
-          fallback.style.display = 'flex';
-        }
+        if (fallback) fallback.style.display = 'flex';
         host.innerHTML = `<div id="${containerId}_embed"></div>`;
         const targetNode = document.getElementById(`${containerId}_embed`);
         if (!targetNode) return;
@@ -5459,10 +5449,6 @@
             return;
           }
           controllers[containerId] = EmbedController;
-          if (fallback) {
-            host.style.opacity = '1';
-            fallback.style.display = 'none';
-          }
           if (autoplay) {
             try {
               EmbedController.play();
@@ -5587,7 +5573,7 @@
       const spotifyFallback = document.getElementById('songSpotifyFallback');
       if (spotifyFallback) spotifyFallback.style.display = 'flex';
       const spotifyHost = document.getElementById(embedTargetId);
-      if (spotifyHost) spotifyHost.style.opacity = '0';
+      if (spotifyHost) spotifyHost.style.opacity = '1';
 
       const copyBtn = document.getElementById('songModalCopyBtn');
       copyBtn.onclick = () => copyText(song.spotify_url, `Link lagu "${song.title}" disalin`);
@@ -5595,9 +5581,8 @@
       const modal = document.getElementById('songModal');
       modal.classList.add('open');
       focusModalFirstElement('songModal');
-      const useSpotifyAppLink = window.matchMedia('(max-width: 640px)').matches;
       requestAnimationFrame(() => {
-        if (modal.classList.contains('open') && !useSpotifyAppLink) {
+        if (modal.classList.contains('open')) {
           SpotifyIframeBridge.loadOrRestart(embedTargetId, song.track_id, 152, false);
         }
       });
