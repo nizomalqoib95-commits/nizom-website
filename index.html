@@ -5422,6 +5422,19 @@
           width: '100%',
           height: height
         }, (EmbedController) => {
+          if (!targetNode.isConnected) {
+            if (typeof EmbedController.pause === 'function') {
+              try {
+                EmbedController.pause();
+              } catch (_) {}
+            }
+            if (typeof EmbedController.destroy === 'function') {
+              try {
+                EmbedController.destroy();
+              } catch (_) {}
+            }
+            return;
+          }
           controllers[containerId] = EmbedController;
           if (autoplay) {
             try {
@@ -5468,6 +5481,24 @@
         return false;
       }
 
+      function reset(containerId) {
+        const ctrl = controllers[containerId];
+        pause(containerId);
+        if (ctrl && typeof ctrl.destroy === 'function') {
+          try {
+            ctrl.destroy();
+          } catch (_) {}
+        }
+        delete controllers[containerId];
+        for (let i = pendingQueue.length - 1; i >= 0; i--) {
+          if (pendingQueue[i].containerId === containerId) {
+            pendingQueue.splice(i, 1);
+          }
+        }
+        const host = document.getElementById(containerId);
+        if (host) host.replaceChildren();
+      }
+
       function restartTrack(containerId, trackId) {
         const ctrl = controllers[containerId];
         if (ctrl && typeof ctrl.restart === 'function') {
@@ -5480,7 +5511,7 @@
         return false;
       }
 
-      return { mountController, loadOrRestart, togglePlay, pause, restartTrack };
+      return { mountController, loadOrRestart, togglePlay, pause, reset, restartTrack };
     })();
 
     function openSongModal(num) {
@@ -5498,7 +5529,6 @@
       coverEl.alt = `${song.title} - ${song.artist}`;
 
       const embedTargetId = 'songSpotifyIframeTarget';
-      SpotifyIframeBridge.loadOrRestart(embedTargetId, song.track_id, 152, false);
 
       const restartBtn = document.getElementById('songModalRestartBtn');
       if (restartBtn) {
@@ -5552,8 +5582,14 @@
       const copyBtn = document.getElementById('songModalCopyBtn');
       copyBtn.onclick = () => copyText(song.spotify_url, `Link lagu "${song.title}" disalin`);
 
-      document.getElementById('songModal').classList.add('open');
+      const modal = document.getElementById('songModal');
+      modal.classList.add('open');
       focusModalFirstElement('songModal');
+      requestAnimationFrame(() => {
+        if (modal.classList.contains('open')) {
+          SpotifyIframeBridge.loadOrRestart(embedTargetId, song.track_id, 152, false);
+        }
+      });
     }
 
     const FILMS_CATALOG = [
@@ -5947,7 +5983,7 @@
                         "https://hips.hearstapps.com/hmg-prod/images/hawkeye-season-1-kate-1637680783.jpg?crop=0.668xw:1.00xh;0.0785xw,0&resize=1200:*",
                         "https://image-cdn.hypb.st/https%3A%2F%2Fhypebeast.com%2Fimage%2F2026%2F11%2F23%2Fhailee-steinfeld-officially-confirms-her-return-kate-bishop-avengers-doomsday-news-001.jpg?q=90&w=800&cbr=1&fit=max",
                         "https://cdn.antaranews.com/cache/1200x800/2021/11/17/hailee.jpg?v=20261227",
-                        "https://static.wikia.nocookie.net/marvelcinematicuniverse/images/d/d9/Kate_Bishop_Infobox.jpg/revision/latest?cb=20240222150059"
+                        "https://static0.polygonimages.com/wordpress/wp-content/uploads/chorus/uploads/chorus_asset/file/23037082/APT_104_04484_R.jpg?w=1600&h=1600&fit=crop"
                 ],
                 "gallery_notes": [
                         {
@@ -5967,8 +6003,8 @@
                         },
                         {
                                 "badge": "Foto 04",
-                                "title": "Potret Infobox Kate Bishop (MCU)",
-                                "desc": "Potret karakter Kate Bishop yang mencuri perhatian sejak serial Hawkeye (2021)."
+                                "title": "Kate Bishop dalam Serial Hawkeye",
+                                "desc": "Cuplikan Kate Bishop dari serial Hawkeye (2021), melalui Polygon."
                         }
                 ],
                 "origin": "Kate Bishop tampil dengan semangat tinggi, kemampuan memanah yang tajam, dan rasa ingin tahu besar untuk menolong orang di sekitarnya. Perjalanannya dimulai dari aksi tak terduga di New York hingga belajar langsung dari Clint Barton.",
@@ -6049,7 +6085,7 @@
                         "https://cdn.marvel.com/content/2x/daredevil_born_again_season_2_costume.webp",
                         "https://upload.wikimedia.org/wikipedia/en/1/1b/Charlie_Cox_Daredevil.jpg?utm_source=en.wikipedia.org&utm_campaign=index&utm_content=original",
                         "https://preview.redd.it/its-time-for-daredevil-to-slow-down-in-the-mcu-v0-5yz00cvk0ojh1.jpeg?width=640&crop=smart&auto=webp&s=b3f8dbc0d32a199cc424c7e327b304122c07803b",
-                        "https://static.wikia.nocookie.net/marvelcinematicuniverse/images/d/d7/Daredevil_Infobox.jpg/revision/latest?cb=20260319203044"
+                        "https://images.immediate.co.uk/production/volatile/sites/3/2025/03/NMT1160101compBASv0002.1072R-e6d7cfb.jpg?quality=90&resize=980,654"
                 ],
                 "gallery_notes": [
                         {
@@ -6069,8 +6105,8 @@
                         },
                         {
                                 "badge": "Foto 04",
-                                "title": "Infobox Daredevil di MCU",
-                                "desc": "Tampilan Matt Murdock sebagai Daredevil, pelindung Hell's Kitchen."
+                                "title": "Daredevil: Born Again",
+                                "desc": "Cuplikan serial Daredevil: Born Again, melalui Radio Times."
                         }
                 ],
                 "origin": "Matt Murdock kehilangan penglihatannya sejak kecil, namun indra lainnya berkembang tajam. Ia memperjuangkan keadilan lewat jalur hukum di siang hari dan bertindak sebagai vigilante di jalanan Hell's Kitchen pada malam hari.",
@@ -6093,7 +6129,7 @@
 
     function closeSongModal() {
       if (typeof SpotifyIframeBridge !== 'undefined') {
-        SpotifyIframeBridge.pause('songSpotifyIframeTarget');
+        SpotifyIframeBridge.reset('songSpotifyIframeTarget');
       }
       if (typeof window.stopSongPreviewPlayback === 'function') {
         window.stopSongPreviewPlayback();
@@ -6981,7 +7017,7 @@
                 { badge: "Foto 01", title: "Aksi Kate Bishop di Serial Hawkeye", desc: "Cuplikan aksi jalanan New York saat Kate belajar bersama Clint Barton." },
                 { badge: "Foto 02", title: "Hailee Steinfeld & Kembalinya Kate Bishop", desc: "Cuplikan kembalinya Hailee Steinfeld sebagai Kate Bishop di lini semesta film Marvel." },
                 { badge: "Foto 03", title: "Hailee Steinfeld sebagai Kate Bishop", desc: "Potret Hailee Steinfeld sebagai Kate Bishop dalam serial Hawkeye." },
-                { badge: "Foto 04", title: "Potret Infobox Kate Bishop (MCU)", desc: "Potret karakter Kate Bishop yang mencuri perhatian sejak serial Hawkeye (2021)." }
+                { badge: "Foto 04", title: "Kate Bishop dalam Serial Hawkeye", desc: "Cuplikan Kate Bishop dari serial Hawkeye (2021), melalui Polygon." }
               ],
               "02": [
                 { badge: "Foto 01", title: "Zirah Iron Man & Awal Legenda", desc: "Mengingatkan fans pada era zirah besi Tony Stark yang ikonik—simbol inovasi teknologi sejak 2008." },
@@ -6993,7 +7029,7 @@
                 { badge: "Foto 01", title: "Kostum Daredevil: Born Again", desc: "Sorotan kostum Daredevil dari serial Born Again Season 2." },
                 { badge: "Foto 02", title: "Charlie Cox sebagai Matt Murdock", desc: "Potret pemeran Matt Murdock yang membela hukum dan menjaga Hell's Kitchen." },
                 { badge: "Foto 03", title: "Diskusi Ritme Perjalanan MCU", desc: "Gambar dari diskusi penggemar mengenai perjalanan Daredevil di MCU." },
-                { badge: "Foto 04", title: "Infobox Daredevil di MCU", desc: "Tampilan Matt Murdock sebagai Daredevil, pelindung Hell's Kitchen." }
+                { badge: "Foto 04", title: "Daredevil: Born Again", desc: "Cuplikan serial Daredevil: Born Again, melalui Radio Times." }
               ]
             };
 
